@@ -22,7 +22,8 @@ async function loadGrid() {
   grid.replaceChildren(
     ...works.map((w) => {
       const card = el('button', { className: 'card', title: `${w.title} (${w.author})` },
-        el('img', { src: `/uploads/${w.thumb}`, alt: `${w.title} 썸네일`, loading: 'lazy' }));
+        el('img', { src: `/uploads/${w.thumb}`, alt: `${w.title} 썸네일`, loading: 'lazy' }),
+        el('span', { className: 'card-title', textContent: w.title }));
       if (w.status === 'returned') card.append(el('span', { className: 'badge', textContent: '판매 중' }));
       card.addEventListener('click', () => openDetail(w));
       return card;
