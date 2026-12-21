@@ -75,7 +75,7 @@ document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('cli
 
 function openDetail(w) {
   const links = el('div', { className: 'links' });
-  if (w.kp_id) links.append(link(`https://page.kakao.com/content/${w.kp_id}`, '카카오페이지 작품 페이지'));
+  if (w.kp_id) links.append(link(`https://page.kakao.com/content/${w.kp_id}`, '카카오페이지 작품 페이지 (로그인 상태여야 확인 가능합니다.)'));
   if (w.wayback_url) links.append(link(w.wayback_url, '웨이백 머신 기록 보기'));
   if (w.status === 'returned' && w.return_url) links.append(link(w.return_url, '지금 볼 수 있는 곳'));
   const body = $('#detailBody');
