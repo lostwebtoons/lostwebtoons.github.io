@@ -1,7 +1,7 @@
 # 사라진 웹툰
 
 사라진 웹툰을 기록하고, 찾고 있는 작품과 돌아온 작품을 함께 보여 주는 웹앱.
-프론트는 `public/`(GitHub Pages), 백엔드는 구글 시트 + Apps Script(`google-test/Code.gs`)다.
+프론트는 `public/`(GitHub Pages), 백엔드는 구글 시트 + Apps Script(`apps-script/Code.gs`)다.
 프론트 주소 설정은 `public/config.js`의 `API_BASE`(Apps Script 웹앱 주소)와 `SITE_URL` 한 곳에서 한다.
 
 ## 화면
@@ -21,7 +21,7 @@
   문의 시트에 쌓고, 소유자 이메일로 알린다. 새 작품 제보·복귀 제보·근거도 같은 방식으로 알린다.
 - 제출은 같은 내용 기준 10분에 10회로 제한된다(`want`는 더 넉넉하게).
 
-## 시트 열 (작품 시트 `시트1`)
+## 시트 열 (작품 시트 `작품`)
 
 | 열 | 뜻 | 공개 |
 |---|---|---|
@@ -45,7 +45,7 @@
 
 ## 상태 바꾸는 법
 
-시트에서 `status` 칸을 직접 고치면 된다. 새로고침하면 바로 반영된다.
+시트에서 `status` 칸을 직접 고치면 된다. 1분 안에 반영된다.
 
 - 제보 승인: `pending` → `lost`(사라진 작품) 또는 `seeking`(찾고 있어요). 반려: `rejected`.
 - 돌아온 작품: `status`를 `returned`로 바꾸고 `return_url`에 볼 수 있는 주소를 적는다.
@@ -58,10 +58,19 @@
 
 ## 재배포 방법
 
-- **백엔드(Code.gs)**: 시트 → 확장 프로그램 → Apps Script에서 `google-test/Code.gs` 내용을 붙여 넣고,
+- **백엔드(Code.gs)**: 시트 → 확장 프로그램 → Apps Script에서 `apps-script/Code.gs` 내용을 붙여 넣고,
   배포 → 배포 관리 → 기존 배포 편집 → 버전을 '새 버전'으로 바꿔 배포한다.
   이렇게 해야 웹앱 주소가 그대로 유지돼 `config.js`를 고치지 않아도 된다.
   새 배포를 만들면 주소가 바뀌므로 `public/config.js`의 `API_BASE`도 새 주소로 바꿔야 한다.
   실행=나, 액세스=모든 사용자로 둔다. 처음 배포할 때 권한 승인(시트·드라이브·메일)이 필요하다.
-- **프론트(public/)**: 저장소에 푸시하면 GitHub Pages 워크플로가 `admin.html`을 빼고 게시한다.
+- **프론트(public/)**: 저장소에 푸시하면 GitHub Pages 워크플로가 게시한다.
 - 로컬 확인: `public/`을 정적 서버로 열어 첫 화면이 뜨는지 본다. 데이터는 실제 Apps Script에서 온다.
+
+## 주의
+
+- 작품 탭 이름을 바꾸지 말 것. 코드가 '작품' 탭을 찾는다.
+- 스크립트 속성에 SHEET_ID, FOLDER_ID, ADMIN_TOKEN을 넣어야 한다. 코드에는 ID가 없다.
+- 배포 후 installStatusEditTrigger를 한 번 실행해 상태 변경 트리거를 만든다.
+- public/works.json은 공개 목록 스냅샷이다. 갱신하려면 Apps Script 공개 응답의 works 배열을
+  {"works":[...]} 형태로 이 파일에 저장하고 푸시한다. 화면은 스냅샷으로 먼저 그리고 응답이 오면 갱신한다.
+- legacy-server/는 현재 사용하지 않음(옛 맥북 서버 방식).

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>사라진 웹툰</title>
-  <link rel="stylesheet" href="style.css?v=20261222b">
+  <link rel="stylesheet" href="style.css?v=20261222c">
 </head>
 <body>
   <header>
@@ -68,12 +68,7 @@
 
       <div id="otherFields" hidden>
         <label>연재처 (필수)
-          <select id="regPlatform">
-            <option value="네이버웹툰">네이버웹툰</option>
-            <option value="레진코믹스">레진코믹스</option>
-            <option value="피너툰">피너툰</option>
-            <option value="기타">기타 (직접 입력)</option>
-          </select>
+          <select id="regPlatform"></select>
         </label>
         <label id="regPlatformOtherWrap" hidden>연재처 직접 입력 (필수)
           <input id="regPlatformOther" maxlength="50" placeholder="연재처 이름">
@@ -96,7 +91,7 @@
 
       <div class="label" id="thumbLabel">판매중지 썸네일 (필수)</div>
       <div id="drop" tabindex="0">
-        <img id="preview" alt="올린 썸네일 미리보기" hidden>
+        <img id="preview" alt="올린 썸네일 미리보기" referrerpolicy="no-referrer" hidden>
         <p>캡처를 붙여 넣거나(Ctrl+V) 끌어다 놓으세요</p>
         <input type="file" id="file" accept="image/png,image/jpeg,image/webp">
       </div>
@@ -122,13 +117,18 @@
   <dialog id="inquiry">
     <button class="close" data-close aria-label="닫기">×</button>
     <h2>권리자 문의</h2>
-    <p class="hint left">작가·권리자의 삭제·수정 요청을 받습니다.</p>
+    <p class="hint left">작가와 권리자의 요청을 받습니다. 내용은 공개되지 않습니다.</p>
     <form id="inquiryForm">
       <label>이름 (필수)
         <input id="inqName" required maxlength="100" autocomplete="name">
       </label>
       <label>작품과의 관계 (필수)
-        <input id="inqRelation" required maxlength="100" placeholder="예: 작가 본인, 출판사 담당자">
+        <select id="inqRelation" required>
+          <option value="작가">작가</option>
+          <option value="출판사">출판사</option>
+          <option value="에이전시">에이전시</option>
+          <option value="기타">기타</option>
+        </select>
       </label>
       <label>이메일 (필수)
         <input id="inqEmail" type="email" required maxlength="200" autocomplete="email">
@@ -138,10 +138,10 @@
       </label>
       <label>요청 종류 (필수)
         <select id="inqType">
-          <option value="삭제 요청">삭제 요청</option>
+          <option value="썸네일 삭제">썸네일 삭제</option>
           <option value="정보 수정">정보 수정</option>
-          <option value="썸네일 교체">썸네일 교체</option>
-          <option value="기타">기타</option>
+          <option value="다시 서비스 중임을 알림">다시 서비스 중임을 알림</option>
+          <option value="사라진 사정을 알림">사라진 사정을 알림</option>
         </select>
       </label>
       <label>내용 (필수)
@@ -153,9 +153,9 @@
   </dialog>
 
   <footer>
-    <p class="hint">썸네일은 각 연재처의 작품 페이지를 캡처한 것이며, 저작권은 작가와 권리자에게 있습니다. 삭제·수정 요청은 '<button id="openInquiryFooter" class="linklike" type="button">권리자 문의</button>'로 보내 주세요.</p>
+    <p class="hint">이곳의 썸네일은 제보자가 각 연재처의 작품 페이지에서 캡처한 것이며, 저작권은 작가와 권리자에게 있습니다. 삭제나 수정을 원하시면 '<button id="openInquiryFooter" class="linklike" type="button">권리자 문의</button>'로 알려 주세요.</p>
   </footer>
-  <script src="config.js?v=20261222b"></script>
-  <script src="app.js?v=20261222b"></script>
+  <script src="config.js?v=20261222c"></script>
+  <script src="app.js?v=20261222c"></script>
 </body>
 </html>

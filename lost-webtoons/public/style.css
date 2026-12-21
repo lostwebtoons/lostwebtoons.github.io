@@ -82,3 +82,32 @@ footer { margin-top: 24px; }
 #empty{color:#666;text-align:center;padding:40px 16px;line-height:1.7}
 #empty p{margin:4px 0}
 #empty button{margin-top:12px}
+
+/* 좁은 화면(360px) 겹침 방지, 탭 세 개 한 줄 유지 */
+nav { flex-wrap: nowrap; }
+.tab { min-width: 0; white-space: nowrap; }
+.controls #search { min-width: 0; }
+.controls label { min-width: 0; }
+.controls select { max-width: 160px; }
+.card .badge { max-width: calc(100% - 12px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.links a, .meta dd { overflow-wrap: anywhere; }
+img { max-width: 100%; }
+@media (max-width: 480px) {
+  body { padding: 12px; }
+  header { flex-wrap: wrap; gap: 2px 8px; }
+  h1 { font-size: 20px; }
+  .header-actions { margin-left: auto; flex-wrap: nowrap; gap: 4px; }
+  .header-actions button { white-space: nowrap; }
+  .header-actions .primary { padding: 7px 10px; font-size: 14px; }
+  nav { gap: 2px; }
+  .tab { flex: 1 1 0; padding: 8px 1px; font-size: 14px; }
+  .controls { gap: 6px; }
+  .controls select { max-width: 104px; padding: 8px 6px; }
+  dialog { width: min(480px, calc(100vw - 24px)); padding: 16px; }
+  #grid { gap: 5px; }
+  .card-title { font-size: 12px; padding: 16px 6px 5px; }
+  .card .badge { font-size: 11px; top: 5px; right: 5px; }
+  .card .empty-tile { font-size: 13px; padding: 10px 6px 32px; }
+  .path-picker label { align-items: flex-start; }
+  footer .hint { line-height: 1.6; word-break: keep-all; }
+}

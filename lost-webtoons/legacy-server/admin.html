@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>관리자 - 사라진 웹툰</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .row { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid #ddd; }
+    .row img { width: 90px; border-radius: 6px; }
+    .row .fields { flex: 1; display: grid; gap: 6px; }
+    .actions { display: flex; gap: 6px; }
+    section { margin: 24px 0; }
+  </style>
+</head>
+<body>
+  <h1>관리자</h1>
+  <label>관리자 토큰 <input id="token" type="password" autocomplete="off"></label>
+  <button id="load" class="primary">불러오기</button>
+  <p id="msg" role="status"></p>
+  <section>
+    <h2>신규 등록 대기</h2>
+    <div id="works"></div>
+  </section>
+  <section>
+    <h2>복귀 제보 대기</h2>
+    <div id="reports"></div>
+  </section>
+  <section>
+    <h2>일괄 등록</h2>
+    <p class="hint">탭으로 구분한 표를 붙여 넣고 이미지 파일을 함께 고르세요. 필수 열: 제목, 작가, 파일명.</p>
+    <textarea id="manifest" rows="6" placeholder="카카오페이지 ID	제목	작가	파일명	판매중지 표시	웨이백 링크"></textarea>
+    <input id="images" type="file" multiple accept="image/png,image/jpeg,image/webp">
+    <button id="import">일괄 등록</button>
+    <pre id="importResult"></pre>
+  </section>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+    const say = (text, cls) => { $('#msg').textContent = text; $('#msg').className = cls || ''; };
+    async function api(url, opts = {}) {
+      opts.headers = { ...(opts.headers || {}), 'x-admin-token': $('#token').value };
+      const res = await fetch(url, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || '요청에 실패했습니다.');
+      return data;
+    }
+    const post = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    async function decide(url, body) {
+      try { await post(url, body); say('처리했습니다.', 'ok'); load(); }
+      catch (err) { say(err.message, 'error'); }
+    }
+    async function load() {
+      try {
+        const { works, reports } = await api('/api/admin/queue');
+        say(`신규 등록 ${works.length}건, 복귀 제보 ${reports.length}건`);
+        $('#works').replaceChildren(...works.map((w) => {
+          const title = el('input', { value: w.title });
+          const author = el('input', { value: w.author });
+          const kp = el('input', { value: w.kp_id || '', placeholder: '카카오페이지 ID 또는 주소 (선택)' });
+          const fields = el('div', { className: 'fields' }, title, author, kp);
+          if (w.wayback_url) fields.append(el('a', { href: w.wayback_url, target: '_blank', rel: 'noopener noreferrer', textContent: '웨이백 링크' }));
+          if (w.note) fields.append(el('p', { textContent: `메모: ${w.note}` }));
+          const ok = el('button', { className: 'primary', textContent: '승인' });
+          const no = el('button', { textContent: '반려' });
+          ok.onclick = () => decide(`/api/admin/works/${w.id}/decision`, { approve: true, title: title.value, author: author.value, kp_id: kp.value });
+          no.onclick = () => decide(`/api/admin/works/${w.id}/decision`, { approve: false });
+          fields.append(el('div', { className: 'actions' }, ok, no));
+          return el('div', { className: 'row' }, el('img', { src: `/uploads/${w.thumb}`, alt: '' }), fields);
+        }));
+        $('#reports').replaceChildren(...reports.map((r) => {
+          const fields = el('div', { className: 'fields' },
+            el('strong', { textContent: `${r.title} (${r.author})` }),
+            el('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer', textContent: r.url }));
+          if (r.note) fields.append(el('p', { textContent: `메모: ${r.note}` }));
+          const ok = el('button', { className: 'primary', textContent: '판매 중으로 전환' });
+          const no = el('button', { textContent: '반려' });
+          ok.onclick = () => decide(`/api/admin/reports/${r.id}/decision`, { approve: true });
+          no.onclick = () => decide(`/api/admin/reports/${r.id}/decision`, { approve: false });
+          fields.append(el('div', { className: 'actions' }, ok, no));
+          return el('div', { className: 'row' }, el('img', { src: `/uploads/${r.thumb}`, alt: '' }), fields);
+        }));
+      } catch (err) { say(err.message, 'error'); }
+    }
+    $('#load').onclick = load;
+    $('#import').onclick = async () => {
+      const data = new FormData();
+      data.append('manifest', $('#manifest').value);
+      for (const f of $('#images').files) data.append('images', f, f.name);
+      try {
+        const result = await api('/api/admin/import', { method: 'POST', body: data });
+        $('#importResult').textContent = JSON.stringify(result, null, 2);
+        load();
+      } catch (err) { say(err.message, 'error'); }
+    };
+  </script>
+</body>
+</html>

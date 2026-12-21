@@ -29,36 +29,45 @@ async function postJson(body) {
   if (!res.ok) throw new Error('요청에 실패했습니다.');
   return data;
 }
-async function fetchWorks(status, q, platform) {
-  const data = await jsonp({ status, q: q || '', platform: platform || '' });
-  if (data.error) throw new Error(data.error);
-  let works = data.works || [];
-  // 구버전 배포는 전체 행을 주므로 화면에서 거른다.
-  const counts = data.counts || {
-    lost: works.filter((w) => w.status === 'lost').length,
-    seeking: works.filter((w) => w.status === 'seeking').length,
-    returned: works.filter((w) => w.status === 'returned').length,
-  };
-  let platforms = data.platforms || [...new Set(works.map(platformOf))];
-  if (!data.counts) {
-    if (platform) works = works.filter((w) => platformOf(w) === platform);
-    if (status !== 'all') works = works.filter((w) => w.status === status);
-    if (q) works = works.filter((w) => (w.title + w.author).includes(q));
-  }
-  return { works, counts, platforms };
+// 검색어 정규화: 대소문자 무시, 앞뒤·연속 공백 정리.
+const normalizeSearch = (v) => String(v || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+function matchesQuery(w, q) {
+  const needle = normalizeSearch(q);
+  if (!needle) return true;
+  const haystack = normalizeSearch(`${w.title || ''} ${w.author || ''}`);
+  // 띄어쓰기 유무와 관계없이 찾도록 공백을 뺀 형태도 함께 비교한다.
+  return haystack.includes(needle) || haystack.replace(/ /g, '').includes(needle.replace(/ /g, ''));
+}
+const worksFrom = (data) => (Array.isArray(data) ? data : (data && data.works) || []);
+// 공개 작품 전체를 한 번만 받아 메모리에 둔다. 탭·검색·필터·제목 추천은 브라우저에서 처리한다.
+async function fetchAllWorks() {
+  const data = await jsonp({ status: 'all', q: '', platform: '' });
+  if (data && data.error) throw new Error(data.error);
+  return worksFrom(data);
+}
+// 정적 스냅샷(works.json)을 먼저 그려 첫 화면을 빠르게 보여 준다.
+async function fetchSnapshotWorks() {
+  const res = await fetch('works.json');
+  if (!res.ok) throw new Error('스냅샷이 없습니다.');
+  return worksFrom(await res.json());
 }
 const link = (href, text) => el('a', { href, target: '_blank', rel: 'noopener noreferrer', textContent: text });
 const workRef = (w) => ({ kp_id: w.kp_id || '', title: w.title, author: w.author, platform: platformOf(w) });
 
 let currentStatus = 'lost';
 let currentPlatform = '';
+let allWorks = [];
+let worksLoaded = false;
+let worksLoadError = '';
+let platformSignature = null;
 
 function emptyTile(w, className) {
   return el('span', { className: className || 'empty-tile', textContent: w.title });
 }
 function thumbNode(w, className) {
   if (!w.thumbId) return emptyTile(w, className === 'detail-thumb' ? 'empty-tile detail-empty' : 'empty-tile');
-  const img = el('img', { className: className || '', src: thumbUrl(w), alt: `${w.title} 썸네일`, loading: 'lazy' });
+  const img = el('img', { className: className || '', src: thumbUrl(w), alt: `${w.title} 썸네일`, loading: 'lazy', referrerPolicy: 'no-referrer' });
+  img.setAttribute('referrerpolicy', 'no-referrer');
   img.addEventListener('error', () => {
     img.replaceWith(emptyTile(w, className === 'detail-thumb' ? 'empty-tile detail-empty' : 'empty-tile'));
   });
@@ -69,6 +78,9 @@ function renderPlatformFilter(platforms) {
   const wrap = $('#platformFilterWrap');
   const select = $('#platformFilter');
   const list = [...new Set((platforms || []).filter(Boolean))];
+  const signature = list.join('\u0000');
+  if (signature === platformSignature) return;
+  platformSignature = signature;
   // 연재처가 한 종류뿐이면 필터를 숨긴다.
   wrap.hidden = list.length <= 1;
   if (wrap.hidden) {
@@ -84,71 +96,96 @@ function renderPlatformFilter(platforms) {
   currentPlatform = select.value;
 }
 
-async function loadGrid() {
+function renderGrid() {
   const q = $('#search').value.trim();
   const empty = $('#empty');
-  try {
-    const { works, counts, platforms } = await fetchWorks(currentStatus, q, currentPlatform);
-    $('#countLost').textContent = counts.lost || 0;
-    $('#countSeeking').textContent = counts.seeking || 0;
-    $('#countReturned').textContent = counts.returned || 0;
-    renderPlatformFilter(platforms);
-    const grid = $('#grid');
-    grid.replaceChildren(
-      ...works.map((w) => {
-        const card = el('button', { className: 'card', title: `${w.title} (${w.author})` },
-          thumbNode(w),
-          el('span', { className: 'card-title', textContent: w.title }));
-        if (w.status === 'returned') card.append(el('span', { className: 'badge', textContent: '볼 수 있어요' }));
-        if (w.status === 'seeking' && Number(w.want_count) > 0) {
-          card.append(el('span', { className: 'badge seeking', textContent: `찾는 사람 ${Number(w.want_count)}` }));
-        }
-        card.addEventListener('click', () => openDetail(w));
-        return card;
-      })
-    );
-    $('#tabDesc').textContent = (TAB_TEXT[currentStatus] || {}).desc || '';
-    if (works.length > 0) { empty.hidden = true; }
-    else {
-      empty.hidden = false;
-      if (q || currentPlatform) {
-        empty.replaceChildren(el('p', { textContent: TAB_TEXT.searchEmpty }));
-      } else {
-        const t = TAB_TEXT[currentStatus] || { empty: [] };
-        const kids = t.empty.map((line) => el('p', { textContent: line }));
-        if (t.emptyButton) {
-          const btn = el('button', { type: 'button', className: 'primary', textContent: '사라진 작품 제보' });
-          btn.addEventListener('click', () => {
-            document.querySelector('input[name="regPath"][value="other"]').checked = true;
-            applyRegPath();
-            $('#register').showModal();
-          });
-          kids.push(btn);
-        }
-        empty.replaceChildren(...kids);
+  const counts = { lost: 0, seeking: 0, returned: 0 };
+  allWorks.forEach((w) => { if (w.status in counts) counts[w.status] += 1; });
+  if (worksLoaded || allWorks.length > 0) {
+    $('#countLost').textContent = counts.lost;
+    $('#countSeeking').textContent = counts.seeking;
+    $('#countReturned').textContent = counts.returned;
+    renderPlatformFilter([...new Set(allWorks.map(platformOf))]);
+  }
+  const works = allWorks.filter((w) =>
+    (currentStatus === 'all' || w.status === currentStatus) &&
+    (!currentPlatform || platformOf(w) === currentPlatform) &&
+    matchesQuery(w, q));
+  const grid = $('#grid');
+  grid.replaceChildren(
+    ...works.map((w) => {
+      const card = el('button', { className: 'card', title: `${w.title} (${w.author})` },
+        thumbNode(w),
+        el('span', { className: 'card-title', textContent: w.title }));
+      if (w.status === 'returned') card.append(el('span', { className: 'badge', textContent: '볼 수 있어요' }));
+      if (w.status === 'seeking' && Number(w.want_count) > 0) {
+        card.append(el('span', { className: 'badge seeking', textContent: `찾는 사람 ${Number(w.want_count)}` }));
       }
+      card.addEventListener('click', () => openDetail(w));
+      return card;
+    })
+  );
+  $('#tabDesc').textContent = (TAB_TEXT[currentStatus] || {}).desc || '';
+  if (works.length > 0) { empty.hidden = true; return; }
+  empty.hidden = false;
+  if (!worksLoaded && !worksLoadError && allWorks.length === 0) {
+    empty.replaceChildren(el('p', { textContent: '작품을 불러오는 중입니다.' }));
+  } else if (worksLoadError && allWorks.length === 0) {
+    empty.replaceChildren(el('p', { textContent: worksLoadError }));
+  } else if (q || currentPlatform) {
+    empty.replaceChildren(el('p', { textContent: TAB_TEXT.searchEmpty }));
+  } else {
+    const t = TAB_TEXT[currentStatus] || { empty: [] };
+    const kids = t.empty.map((line) => el('p', { textContent: line }));
+    if (t.emptyButton) {
+      const btn = el('button', { type: 'button', className: 'primary', textContent: '사라진 작품 제보' });
+      btn.addEventListener('click', () => {
+        document.querySelector('input[name="regPath"][value="other"]').checked = true;
+        applyRegPath();
+        $('#register').showModal();
+      });
+      kids.push(btn);
     }
-  } catch (err) {
-    empty.replaceChildren(el('p', { textContent: err.message }));
-    empty.hidden = false;
+    empty.replaceChildren(...kids);
   }
 }
+
+async function loadWorks() {
+  renderGrid();
+  try {
+    const snapshot = await fetchSnapshotWorks();
+    if (snapshot.length > 0) {
+      allWorks = snapshot;
+      renderGrid();
+    }
+  } catch { /* 스냅샷이 없거나 비어 있으면 Apps Script 응답을 기다린다. */ }
+  try {
+    allWorks = await fetchAllWorks();
+    worksLoaded = true;
+    worksLoadError = '';
+  } catch (err) {
+    if (allWorks.length > 0) {
+      // 스냅샷이라도 있으면 그대로 보여 준다.
+      worksLoaded = true;
+      console.warn('최신 목록을 받지 못해 스냅샷을 표시합니다.', err);
+    } else {
+      worksLoadError = err.message;
+    }
+  }
+  renderGrid();
+}
+
 document.querySelectorAll('.tab').forEach((tab) =>
   tab.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tab));
     currentStatus = tab.dataset.status;
-    $('#tabDesc').textContent = (TAB_TEXT[currentStatus] || {}).desc || '';
-    loadGrid();
+    renderGrid();
   })
 );
-let searchTimer;
-$('#search').addEventListener('input', () => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(loadGrid, 250);
-});
+$('#search').addEventListener('input', renderGrid);
 $('#platformFilter').addEventListener('change', (e) => {
   currentPlatform = e.target.value;
-  loadGrid();
+  renderGrid();
 });
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
 
@@ -309,8 +346,24 @@ function applyRegPath() {
   setMsg('');
 }
 document.querySelectorAll('input[name="regPath"]').forEach((r) => r.addEventListener('change', applyRegPath));
+const PLATFORM_GROUPS = [
+  { label: '사라진 플랫폼', items: ['피너툰','만화경','버프툰','케이툰','코미카','폭스툰','스푼코믹스','야후 만화','파란','그 밖의 사라진 플랫폼 (직접 입력)'] },
+  { label: '운영 중인 플랫폼에서 내려간 작품', items: ['네이버웹툰','네이버시리즈','카카오페이지','레진코믹스','리디','탑툰','투믹스','봄툰','미스터블루','그 밖의 운영 중인 플랫폼 (직접 입력)'] },
+];
+function buildPlatformOptions() {
+  const sel = $('#regPlatform');
+  sel.replaceChildren(...PLATFORM_GROUPS.map((g) => {
+    const og = document.createElement('optgroup');
+    og.label = g.label;
+    og.append(...g.items.map((p) => el('option', { value: p, textContent: p })));
+    return og;
+  }));
+}
+buildPlatformOptions();
 $('#regPlatform').addEventListener('change', (e) => {
-  $('#regPlatformOtherWrap').hidden = e.target.value !== '기타';
+  $('#regPlatformOtherWrap').hidden = !e.target.value.includes('(직접 입력)');
+  const group = e.target.selectedOptions[0]?.parentElement?.label || '';
+  $('#regCause').value = group === '사라진 플랫폼' ? '플랫폼 종료' : '모름';
 });
 
 function setThumb(file) {
@@ -345,33 +398,58 @@ document.addEventListener('paste', (e) => {
   const item = [...e.clipboardData.items].find((i) => i.type.startsWith('image/'));
   if (item) { e.preventDefault(); setThumb(item.getAsFile()); }
 });
-let suggestTimer;
 function suggest() {
-  clearTimeout(suggestTimer);
-  suggestTimer = setTimeout(async () => {
-    const q = $('#regTitle').value.trim();
-    const list = $('#suggest');
-    if (q.length < 2) return list.replaceChildren();
-    try {
-      const { works } = await fetchWorks('all', q, '');
-      list.replaceChildren(
-        ...works.slice(0, 5).map((w) => {
-          const li = el('li', { textContent: `이미 등록된 작품: ${w.title} (${w.author})` });
-          li.addEventListener('click', () => { $('#register').close(); openDetail(w); });
-          return li;
-        })
-      );
-    } catch { list.replaceChildren(); }
-  }, 250);
+  const q = $('#regTitle').value.trim();
+  const list = $('#suggest');
+  if (normalizeSearch(q).length < 2) return list.replaceChildren();
+  const works = allWorks.filter((w) => matchesQuery(w, q)).slice(0, 5);
+  list.replaceChildren(
+    ...works.map((w) => {
+      const li = el('li', { textContent: `이미 등록된 작품: ${w.title} (${w.author})` });
+      li.addEventListener('click', () => { $('#register').close(); openDetail(w); });
+      return li;
+    })
+  );
 }
 $('#regTitle').addEventListener('input', suggest);
 
 async function imagePayload() {
   if (!thumbFile) return {};
-  const buf = new Uint8Array(await thumbFile.arrayBuffer());
-  let bin = '';
-  for (let i = 0; i < buf.length; i += 32768) bin += String.fromCharCode(...buf.subarray(i, i + 32768));
-  return { filename: thumbFile.name || 'capture.png', mimeType: thumbFile.type, imageBase64: btoa(bin) };
+  const objectUrl = URL.createObjectURL(thumbFile);
+  let bitmap = null;
+  try {
+    try {
+      bitmap = await createImageBitmap(thumbFile, { imageOrientation: 'from-image' });
+    } catch {
+      bitmap = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('이미지를 읽지 못했습니다.'));
+        img.src = objectUrl;
+      });
+    }
+    const srcW = bitmap.width || bitmap.naturalWidth;
+    const srcH = bitmap.height || bitmap.naturalHeight;
+    if (!srcW || !srcH) throw new Error('이미지를 읽지 못했습니다.');
+    const scale = Math.min(1, 600 / srcW);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(srcW * scale));
+    canvas.height = Math.max(1, Math.round(srcH * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('이미지를 줄이지 못했습니다.'))), 'image/jpeg', 0.85));
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < buf.length; i += 32768) bin += String.fromCharCode(...buf.subarray(i, i + 32768));
+    const baseName = (thumbFile.name || 'capture').replace(/\.[^.]*$/, '') || 'capture';
+    return { filename: `${baseName}.jpg`, mimeType: 'image/jpeg', imageBase64: btoa(bin) };
+  } finally {
+    if (bitmap && bitmap.close) bitmap.close();
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 $('#registerForm').addEventListener('submit', async (e) => {
@@ -393,7 +471,7 @@ $('#registerForm').addEventListener('submit', async (e) => {
       wayback_url: wayback, note: $('#regNote').value.trim(),
     };
   } else {
-    const platform = $('#regPlatform').value === '기타'
+    const platform = $('#regPlatform').value.includes('(직접 입력)')
       ? $('#regPlatformOther').value.trim()
       : $('#regPlatform').value;
     if (!platform) return setMsg('연재처를 적어 주세요.', 'error');
@@ -518,7 +596,7 @@ const ABOUT = {
   ],
   sections: [
     { heading: '무엇을 기록하나요', lines: [
-      '· 사라진 작품: 판매중지가 확인된 작품입니다. 통합 카카오페이지에서 확인가능한 썸네일의 \'판매중지\' 표시를 근거로 삼습니다.',
+      '· 사라진 작품: 판매중지가 확인된 작품입니다. 통합 카카오페이지에서 확인 가능한 썸네일의 \'판매중지\' 표시를 근거로 삼습니다.',
       '· 돌아온 작품: 판매가 재개됐거나 다른 곳에서 다시 볼 수 있게 된 작품입니다.',
       '· 찾고 있어요: 다시 보고 싶지만 사라졌다는 근거가 아직 확인되지 않은 작품입니다. 어느 플랫폼의 작품이든 제보할 수 있습니다.',
     ] },
@@ -572,6 +650,7 @@ $('#openAbout').addEventListener('click', () => { const d = $('#about'); if (!d.
 // 바깥 누르기 닫기 (모든 팝업)
 document.querySelectorAll('dialog').forEach((d) => {
   d.addEventListener('click', (e) => {
+    if (e.target !== d) return;
     const r = d.getBoundingClientRect();
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
   });
@@ -586,4 +665,4 @@ try {
   }
 } catch { /* 저장 불가 환경에서는 자동 표시 안 함 */ }
 
-loadGrid();
+loadWorks();
