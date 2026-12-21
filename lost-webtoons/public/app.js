@@ -5,7 +5,7 @@ const el = (tag, props = {}, ...kids) => {
   return node;
 };
 async function api(url, opts) {
-  const res = await fetch(url, opts);
+  const res = await fetch((window.API_BASE||'') + url, opts);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || '요청에 실패했습니다.'), { data, status: res.status });
   return data;
@@ -22,7 +22,7 @@ async function loadGrid() {
   grid.replaceChildren(
     ...works.map((w) => {
       const card = el('button', { className: 'card', title: `${w.title} (${w.author})` },
-        el('img', { src: `/uploads/${w.thumb}`, alt: `${w.title} 썸네일`, loading: 'lazy' }),
+        el('img', { src: `${window.API_BASE||''}/uploads/${w.thumb}`, alt: `${w.title} 썸네일`, loading: 'lazy' }),
         el('span', { className: 'card-title', textContent: w.title }));
       if (w.status === 'returned') card.append(el('span', { className: 'badge', textContent: '판매 중' }));
       card.addEventListener('click', () => openDetail(w));
@@ -52,7 +52,7 @@ function openDetail(w) {
   if (w.status === 'returned' && w.return_url) links.append(link(w.return_url, '지금 볼 수 있는 곳'));
   const body = $('#detailBody');
   body.replaceChildren(
-    el('img', { className: 'detail-thumb', src: `/uploads/${w.thumb}`, alt: `${w.title} 썸네일` }),
+    el('img', { className: 'detail-thumb', src: `${window.API_BASE||''}/uploads/${w.thumb}`, alt: `${w.title} 썸네일` }),
     el('h2', { textContent: w.title }),
     el('p', { textContent: w.author }),
     el('p', { textContent: w.status === 'returned' ? '상태: 판매 중' : '상태: 판매중지' }),

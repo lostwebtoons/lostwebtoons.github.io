@@ -7,6 +7,8 @@ const fs = require('fs');
 const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
+const ADMIN_PORT = process.env.ADMIN_PORT || 3001;
+const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || 'https://haveeverneverbeen.github.io';
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
@@ -74,19 +76,34 @@ function admin(req, res, next) {
   }
   next();
 }
-const app = express();
+const app = express();          // 공개 포트
+const adminApp = express();     // 관리자 포트 (127.0.0.1 전용)
 app.set('trust proxy', 1);
-// 등록·제보 횟수 제한: 같은 접속자(IP)가 10분에 10건을 넘기면 막는다.
+// CORS: GitHub Pages 출처 하나만 허용
+app.use((req, res, next) => {
+  if (req.get('origin') === ALLOWED_ORIGIN) {
+    res.set('Access-Control-Allow-Origin', ALLOWED_ORIGIN);
+    res.set('Vary', 'Origin');
+    res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.set('Access-Control-Allow-Headers', 'Content-Type');
+  }
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+// 등록·제보 횟수 제한: 같은 접속자(IP)가 시간당 10건을 넘기면 막는다.
 const hits = new Map();
 function rateLimit(req, res, next) {
   const now = Date.now(), key = req.ip;
-  const list = (hits.get(key) || []).filter((t) => now - t < 10 * 60 * 1000);
+  const list = (hits.get(key) || []).filter((t) => now - t < 60 * 60 * 1000);
   if (list.length >= 10) return res.status(429).json({ error: '짧은 시간에 너무 많이 올렸습니다. 잠시 뒤에 다시 시도해 주세요.' });
   list.push(now); hits.set(key, list); next();
 }
 app.use(express.json({ limit: '100kb' }));
-app.use(express.static(path.join(__dirname, 'public')));
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
+adminApp.use(express.json({ limit: '100kb' }));
+adminApp.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
+adminApp.get(['/', '/admin.html'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+adminApp.get('/style.css', (req, res) => res.sendFile(path.join(__dirname, 'public', 'style.css')));
 
 app.get('/api/works', (req, res) => {
   const statuses = { lost: ['lost'], returned: ['returned'], all: ['lost', 'returned'] }[req.query.status] || ['lost'];
@@ -123,13 +140,13 @@ app.post('/api/works/:id/reports', rateLimit, (req, res) => {
   res.status(201).json({ ok: true });
 });
 
-app.get('/api/admin/queue', admin, (req, res) => {
+adminApp.get('/api/admin/queue', admin, (req, res) => {
   const works = db.prepare("SELECT * FROM works WHERE status = 'pending' ORDER BY id").all();
   const reports = db.prepare(`SELECT r.id, r.url, r.note, r.created_at, w.id AS work_id, w.title, w.author, w.thumb, w.kp_id FROM reports r JOIN works w ON w.id = r.work_id WHERE r.status = 'pending' ORDER BY r.id`).all();
   res.json({ works, reports });
 });
 
-app.post('/api/admin/works/:id/decision', admin, (req, res) => {
+adminApp.post('/api/admin/works/:id/decision', admin, (req, res) => {
   const work = db.prepare("SELECT * FROM works WHERE id = ? AND status = 'pending'").get(req.params.id);
   if (!work) return res.status(404).json({ error: '검토 중인 작품이 아닙니다.' });
   if (!req.body.approve) {
@@ -147,7 +164,7 @@ app.post('/api/admin/works/:id/decision', admin, (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/admin/reports/:id/decision', admin, (req, res) => {
+adminApp.post('/api/admin/reports/:id/decision', admin, (req, res) => {
   const report = db.prepare("SELECT * FROM reports WHERE id = ? AND status = 'pending'").get(req.params.id);
   if (!report) return res.status(404).json({ error: '검토 중인 제보가 아닙니다.' });
   const approve = Boolean(req.body.approve);
@@ -158,7 +175,7 @@ app.post('/api/admin/reports/:id/decision', admin, (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/admin/import', admin, upload.array('images', 300), (req, res) => {
+adminApp.post('/api/admin/import', admin, upload.array('images', 300), (req, res) => {
   const lines = String(req.body.manifest || '').split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) return res.status(400).json({ error: '머리글과 한 줄 이상의 내용이 필요합니다.' });
   const head = lines[0].split('\t').map((s) => s.trim());
@@ -190,10 +207,13 @@ app.post('/api/admin/import', admin, upload.array('images', 300), (req, res) => 
   res.json(result);
 });
 
-app.use((err, req, res, next) => {
+const errorHandler = (err, req, res, next) => {
   if (err instanceof multer.MulterError) return res.status(400).json({ error: '이미지는 3MB 이하의 PNG, JPG, WEBP만 올릴 수 있습니다.' });
   console.error(err);
   res.status(500).json({ error: '서버 오류가 발생했습니다.' });
-});
+};
+app.use(errorHandler);
+adminApp.use(errorHandler);
 
-app.listen(PORT, () => console.log(`http://localhost:${PORT}`));
+app.listen(PORT, () => console.log(`공개 http://localhost:${PORT}`));
+adminApp.listen(ADMIN_PORT, '127.0.0.1', () => console.log(`관리자 http://127.0.0.1:${ADMIN_PORT}/admin.html`));
