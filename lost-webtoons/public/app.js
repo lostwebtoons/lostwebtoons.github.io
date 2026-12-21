@@ -456,3 +456,102 @@ if (copyBtn) copyBtn.addEventListener('click', async () => {
   catch { copyBtn.textContent = '복사 실패'; }
   setTimeout(() => { copyBtn.textContent = '복사'; }, 2000);
 });
+
+// ===== 설명 글: 문구는 여기 한 곳에서만 고친다 =====
+const CHECK_HOWTO = {
+  intro: '판매중지된 작품은 카카오페이지 안에서 검색해도 나오지 않습니다. 작품 페이지는 남아 있지만 찾아 들어가는 길이 막혀 있기 때문입니다. 아래 방법으로 확인할 수 있습니다.',
+  here: '이곳에 실린 작품: 작품 화면의 \'카카오페이지 작품 페이지\' 링크를 누르면 바로 열립니다.',
+  elsewhere: '그 밖의 작품:',
+  steps: [
+    '카카오페이지에 로그인합니다.',
+    '검색 사이트에서 \'작품 제목 + 카카오웹툰\'으로 검색합니다.',
+    '검색 결과의 카카오웹툰 링크를 누르면 카카오페이지의 해당 작품 페이지로 자동 연결됩니다.',
+    '썸네일에 \'판매중지\' 표시가 있으면 판매중지된 작품입니다.',
+  ],
+  outro: '로그인하지 않으면 작품 페이지가 열리지 않을 수 있습니다.',
+};
+function checkHowtoNode() {
+  const box = el('div', {});
+  box.append(
+    el('p', { textContent: CHECK_HOWTO.intro }),
+    el('p', { textContent: '· ' + CHECK_HOWTO.here }),
+    el('p', { textContent: '· ' + CHECK_HOWTO.elsewhere }),
+    el('ol', {}, ...CHECK_HOWTO.steps.map((s) => el('li', { textContent: s }))),
+    el('p', { textContent: CHECK_HOWTO.outro })
+  );
+  return box;
+}
+const ABOUT = {
+  title: '사라진 웹툰',
+  intro: [
+    '2026년 11월, 카카오웹툰이 카카오페이지로 통합되면서 60편이 넘는 웹툰이 \'판매중지\' 상태가 되었습니다. 통합 직전까지 볼 수 있던 작품들로 추정됩니다. 이미 구매한 회차가 아니면 이제 읽을 방법이 없습니다.',
+    '이곳은 그렇게 사라진 웹툰을 기록하는 곳입니다. 어떤 작품이 사라졌는지 남겨 두고, 다시 볼 수 있게 되면 그 소식도 함께 기록합니다.',
+  ],
+  sections: [
+    { heading: '무엇을 기록하나요', lines: [
+      '· 사라진 작품: 판매중지가 확인된 작품입니다. 통합 카카오페이지에서 확인가능한 썸네일의 \'판매중지\' 표시를 근거로 삼습니다.',
+      '· 돌아온 작품: 판매가 재개됐거나 다른 곳에서 다시 볼 수 있게 된 작품입니다.',
+    ] },
+    { heading: '직접 확인하는 법', howto: true },
+    { heading: '함께해 주세요', lines: [
+      { before: '· 목록에 없는 사라진 작품을 알고 있다면 ', action: 'register', label: '사라진 작품 제보', after: '로 알려 주세요.' },
+      '· 사라진 작품을 다시 볼 수 있는 곳을 발견했다면 작품 화면에서 알려 주세요.',
+      '· 제보는 확인을 거친 뒤 공개됩니다.',
+    ] },
+    { heading: '알아 두실 점', lines: [
+      '· 이곳은 작품 자체를 싣지 않습니다. 작품 정보와 기록 링크만 모읍니다.',
+      '· 판매중지의 이유는 대부분 확인되지 않았습니다. 추측은 적지 않습니다.',
+      '· 불법 유통 사이트는 \'다시 볼 수 있는 곳\'으로 받지 않습니다.',
+    ] },
+    { heading: '작가와 권리자께', lines: [
+      { before: '썸네일 삭제, 정보 수정, 작품의 사정을 알리고 싶으시면 ', action: 'inquiry', label: '권리자 문의', after: '로 연락해 주세요. 내용은 공개되지 않습니다.' },
+    ] },
+  ],
+  makerBefore: '만든 사람: 만화평론가 조익상 (한겨레21에 [',
+  makerLinkText: '칸새에서',
+  makerLinkUrl: 'https://h21.hani.co.kr/arti/SERIES/3338',
+  makerAfter: '] 칼럼을 연재하고 있습니다.)',
+};
+function aboutLine(line) {
+  if (typeof line === 'string') return el('p', { textContent: line });
+  const a = el('a', { href: '#', textContent: line.label });
+  a.addEventListener('click', (e) => {
+    e.preventDefault();
+    $('#about').close();
+    if (line.action === 'register') { applyRegPath(); $('#register').showModal(); }
+    else $('#inquiry').showModal();
+  });
+  return el('p', {}, document.createTextNode(line.before), a, document.createTextNode(line.after));
+}
+function renderAbout() {
+  const body = $('#aboutBody');
+  body.replaceChildren(el('h2', { textContent: ABOUT.title }),
+    ...ABOUT.intro.map((t) => el('p', { textContent: t })));
+  for (const sec of ABOUT.sections) {
+    body.append(el('h3', {}, el('strong', { textContent: sec.heading })));
+    if (sec.howto) body.append(checkHowtoNode());
+    else body.append(...sec.lines.map(aboutLine));
+  }
+  body.append(el('p', {}, document.createTextNode(ABOUT.makerBefore),
+    link(ABOUT.makerLinkUrl, ABOUT.makerLinkText), document.createTextNode(ABOUT.makerAfter)));
+  const reg = $('#checkHowtoRegister');
+  if (reg) reg.replaceChildren(checkHowtoNode());
+}
+renderAbout();
+$('#openAbout').addEventListener('click', () => $('#about').showModal());
+// 바깥 누르기 닫기 (모든 팝업)
+document.querySelectorAll('dialog').forEach((d) => {
+  d.addEventListener('click', (e) => {
+    const r = d.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
+  });
+});
+// 첫 방문 자동 표시
+try {
+  if (!localStorage.getItem('aboutSeen')) {
+    $('#about').showModal();
+    $('#about').addEventListener('close', () => {
+      try { localStorage.setItem('aboutSeen', '1'); } catch {}
+    }, { once: true });
+  }
+} catch { /* 저장 불가 환경에서는 자동 표시 안 함 */ }

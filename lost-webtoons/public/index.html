@@ -8,7 +8,7 @@
 </head>
 <body>
   <header>
-    <h1>사라진 웹툰</h1>
+    <div class="title-wrap"><h1>사라진 웹툰</h1><button id="openAbout" class="about-btn" type="button" aria-label="이 사이트에 대하여">?</button></div>
     <div class="header-actions">
       <button id="openInquiry" class="linklike" type="button">권리자 문의</button>
       <button id="openRegister" class="primary" type="button">사라진 작품 제보</button>
@@ -28,6 +28,11 @@
   <main id="grid"></main>
   <p id="empty" hidden>해당하는 작품이 없습니다.</p>
 
+  <dialog id="about">
+    <button class="close" data-close aria-label="닫기">×</button>
+    <div id="aboutBody"></div>
+  </dialog>
+
   <dialog id="detail">
     <button class="close" data-close aria-label="닫기">×</button>
     <div id="detailBody"></div>
@@ -43,15 +48,7 @@
 
     <div id="kakaoHelp">
       <details>
-        <summary>판매중지 작품 확인하는 법</summary>
-        <ol>
-          <li>카카오페이지에 로그인합니다.</li>
-          <li>검색 사이트에서 '작품 제목 + 카카오웹툰'으로 검색합니다.</li>
-          <li>검색 결과의 카카오웹툰 링크를 누르면 카카오페이지의 해당 작품으로 자동 연결됩니다.</li>
-          <li>썸네일에 '판매중지' 표시가 있으면 그 썸네일을 캡처해 아래에 넣어 주세요.</li>
-        </ol>
-        <p>주소창의 <code>page.kakao.com/content/</code> 뒤 숫자가 카카오페이지 작품 번호입니다.</p>
-      </details>
+        <summary>판매중지 작품 확인하는 법</summary><div id="checkHowtoRegister"></div></details>
       <details>
         <summary>뮤즈, 피클 등의 에이전트로 올리기</summary>
         <pre id="agentPrompt" style="white-space:pre-wrap"></pre>
