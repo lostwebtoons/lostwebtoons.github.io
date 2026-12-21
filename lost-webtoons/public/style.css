@@ -1,8 +1,11 @@
+@font-face { font-family: "MaruBuri"; font-weight: 400; font-style: normal; font-display: swap; src: url("https://hangeul.pstatic.net/hangeul_static/webfont/MaruBuri/MaruBuri-Regular.woff2") format("woff2"), url("https://hangeul.pstatic.net/hangeul_static/webfont/MaruBuri/MaruBuri-Regular.woff") format("woff"); }
+@font-face { font-family: "MaruBuri"; font-weight: 600; font-style: normal; font-display: swap; src: url("https://hangeul.pstatic.net/hangeul_static/webfont/MaruBuri/MaruBuri-SemiBold.woff2") format("woff2"), url("https://hangeul.pstatic.net/hangeul_static/webfont/MaruBuri/MaruBuri-SemiBold.woff") format("woff"); }
+@font-face { font-family: "MaruBuri"; font-weight: 700; font-style: normal; font-display: swap; src: url("https://hangeul.pstatic.net/hangeul_static/webfont/MaruBuri/MaruBuri-Bold.woff2") format("woff2"), url("https://hangeul.pstatic.net/hangeul_static/webfont/MaruBuri/MaruBuri-Bold.woff") format("woff"); }
 * { box-sizing: border-box; }
-body { margin: 0 auto; max-width: 960px; padding: 16px; font-family: system-ui, sans-serif; color: #1a1a1a; background: #fafafa; }
+body { margin: 0 auto; max-width: 960px; padding: 16px; font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; line-height: 1.6; letter-spacing: -0.01em; word-break: keep-all; color: #1a1a1a; background: #fafafa; }
 header { display: flex; justify-content: space-between; align-items: center; }
-h1 { font-size: 22px; margin: 8px 0; }
-h2 { font-size: 18px; margin: 0 0 12px; }
+h1 { font-family: "MaruBuri", "Noto Serif KR", serif; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin: 8px 0; }
+h2 { font-family: "MaruBuri", "Noto Serif KR", serif; font-size: 18px; margin: 0 0 12px; }
 button { font: inherit; padding: 8px 14px; border: 1px solid #ccc; border-radius: 8px; background: #fff; cursor: pointer; }
 button.primary { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
 nav { display: flex; gap: 8px; margin: 12px 0; border-bottom: 1px solid #ddd; }
@@ -38,7 +41,7 @@ details { font-size: 14px; margin-bottom: 8px; color: #444; }
   position: absolute; left: 0; right: 0; bottom: 0;
   padding: 18px 8px 6px;
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
-  color: #fff; font-size: 13px; line-height: 1.3; text-align: left;
+  color: #fff; font-size: 13px; font-weight: 600; line-height: 1.3; text-align: left;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .card .badge { bottom: auto; top: 6px; left: auto; right: 6px; }
@@ -74,7 +77,7 @@ footer { margin-top: 24px; }
 .about-btn{width:22px;height:22px;flex:0 0 22px;border-radius:50%;padding:0;font-size:13px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
 #about{width:min(560px,92vw);max-height:90vh;overflow:auto}
 #aboutBody{font-size:15px;line-height:1.65;word-break:keep-all}
-#aboutBody h3{font-size:16px;margin:18px 0 6px}
+#aboutBody h3{font-family:"MaruBuri","Noto Serif KR",serif;font-size:16px;margin:18px 0 6px}
 #aboutBody p{margin:8px 0}
 #aboutBody ol{margin:6px 0;padding-left:22px}
 
@@ -95,7 +98,7 @@ img { max-width: 100%; }
 @media (max-width: 480px) {
   body { padding: 12px; }
   header { flex-wrap: wrap; gap: 2px 8px; }
-  h1 { font-size: 20px; }
+  h1 { font-size: 24px; }
   .header-actions { margin-left: auto; flex-wrap: nowrap; gap: 4px; }
   .header-actions button { white-space: nowrap; }
   .header-actions .primary { padding: 7px 10px; font-size: 14px; }
@@ -105,7 +108,7 @@ img { max-width: 100%; }
   .controls select { max-width: 104px; padding: 8px 6px; }
   dialog { width: min(480px, calc(100vw - 24px)); padding: 16px; }
   #grid { gap: 5px; }
-  .card-title { font-size: 12px; padding: 16px 6px 5px; }
+  .card-title { font-size: 13px; padding: 16px 6px 5px; }
   .card .badge { font-size: 11px; top: 5px; right: 5px; }
   .card .empty-tile { font-size: 13px; padding: 10px 6px 32px; }
   .path-picker label { align-items: flex-start; }
