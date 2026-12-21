@@ -4,7 +4,11 @@ const el = (tag, props = {}, ...kids) => {
   node.append(...kids);
   return node;
 };
-const thumbUrl = (w) => w.thumbId ? `https://drive.google.com/thumbnail?id=${w.thumbId}&sz=w400` : '';
+const thumbUrl = (w) => (w.thumbId ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(w.thumbId)}&sz=w400` : '');
+const platformOf = (w) => (w.platform && String(w.platform).trim()) || '카카오웹툰';
+const isHttpUrl = (u) => /^https?:\/\//i.test(String(u || '').trim());
+const STATUS_TEXT = { lost: '사라진 작품', seeking: '찾고 있어요', returned: '돌아온 작품' };
+
 function jsonp(params) {
   return new Promise((resolve, reject) => {
     const cb = 'cb' + Math.random().toString(36).slice(2);
@@ -22,42 +26,93 @@ async function postJson(body) {
   const res = await fetch(window.API_BASE, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (data.error) throw new Error(data.error);
+  if (!res.ok) throw new Error('요청에 실패했습니다.');
   return data;
 }
-async function fetchWorks(status, q) {
-  const data = await jsonp({ status, q });
+async function fetchWorks(status, q, platform) {
+  const data = await jsonp({ status, q: q || '', platform: platform || '' });
+  if (data.error) throw new Error(data.error);
   let works = data.works || [];
   // 구버전 배포는 전체 행을 주므로 화면에서 거른다.
   const counts = data.counts || {
     lost: works.filter((w) => w.status === 'lost').length,
+    seeking: works.filter((w) => w.status === 'seeking').length,
     returned: works.filter((w) => w.status === 'returned').length,
   };
+  let platforms = data.platforms || [...new Set(works.map(platformOf))];
   if (!data.counts) {
+    if (platform) works = works.filter((w) => platformOf(w) === platform);
     if (status !== 'all') works = works.filter((w) => w.status === status);
     if (q) works = works.filter((w) => (w.title + w.author).includes(q));
   }
-  return { works, counts };
+  return { works, counts, platforms };
 }
 const link = (href, text) => el('a', { href, target: '_blank', rel: 'noopener noreferrer', textContent: text });
+const workRef = (w) => ({ kp_id: w.kp_id || '', title: w.title, author: w.author, platform: platformOf(w) });
 
 let currentStatus = 'lost';
+let currentPlatform = '';
+
+function emptyTile(w, className) {
+  return el('span', { className: className || 'empty-tile', textContent: w.title });
+}
+function thumbNode(w, className) {
+  if (!w.thumbId) return emptyTile(w, className === 'detail-thumb' ? 'empty-tile detail-empty' : 'empty-tile');
+  const img = el('img', { className: className || '', src: thumbUrl(w), alt: `${w.title} 썸네일`, loading: 'lazy' });
+  img.addEventListener('error', () => {
+    img.replaceWith(emptyTile(w, className === 'detail-thumb' ? 'empty-tile detail-empty' : 'empty-tile'));
+  });
+  return img;
+}
+
+function renderPlatformFilter(platforms) {
+  const wrap = $('#platformFilterWrap');
+  const select = $('#platformFilter');
+  const list = [...new Set((platforms || []).filter(Boolean))];
+  // 연재처가 한 종류뿐이면 필터를 숨긴다.
+  wrap.hidden = list.length <= 1;
+  if (wrap.hidden) {
+    if (currentPlatform) currentPlatform = '';
+    return;
+  }
+  const prev = currentPlatform;
+  select.replaceChildren(
+    el('option', { value: '', textContent: '전체' }),
+    ...list.map((p) => el('option', { value: p, textContent: p }))
+  );
+  select.value = list.includes(prev) ? prev : '';
+  currentPlatform = select.value;
+}
+
 async function loadGrid() {
   const q = $('#search').value.trim();
-  const { works, counts } = await fetchWorks(currentStatus, q);
-  $('#countLost').textContent = counts.lost || 0;
-  $('#countReturned').textContent = counts.returned || 0;
-  const grid = $('#grid');
-  grid.replaceChildren(
-    ...works.map((w) => {
-      const card = el('button', { className: 'card', title: `${w.title} (${w.author})` },
-        el('img', { src: thumbUrl(w), alt: `${w.title} 썸네일`, loading: 'lazy' }),
-        el('span', { className: 'card-title', textContent: w.title }));
-      if (w.status === 'returned') card.append(el('span', { className: 'badge', textContent: '판매 중' }));
-      card.addEventListener('click', () => openDetail(w));
-      return card;
-    })
-  );
-  $('#empty').hidden = works.length > 0;
+  const empty = $('#empty');
+  try {
+    const { works, counts, platforms } = await fetchWorks(currentStatus, q, currentPlatform);
+    $('#countLost').textContent = counts.lost || 0;
+    $('#countSeeking').textContent = counts.seeking || 0;
+    $('#countReturned').textContent = counts.returned || 0;
+    renderPlatformFilter(platforms);
+    const grid = $('#grid');
+    grid.replaceChildren(
+      ...works.map((w) => {
+        const card = el('button', { className: 'card', title: `${w.title} (${w.author})` },
+          thumbNode(w),
+          el('span', { className: 'card-title', textContent: w.title }));
+        if (w.status === 'returned') card.append(el('span', { className: 'badge', textContent: '볼 수 있어요' }));
+        if (w.status === 'seeking' && Number(w.want_count) > 0) {
+          card.append(el('span', { className: 'badge seeking', textContent: `찾는 사람 ${Number(w.want_count)}` }));
+        }
+        card.addEventListener('click', () => openDetail(w));
+        return card;
+      })
+    );
+    empty.textContent = '해당하는 작품이 없습니다.';
+    empty.hidden = works.length > 0;
+  } catch (err) {
+    empty.textContent = err.message;
+    empty.hidden = false;
+  }
 }
 document.querySelectorAll('.tab').forEach((tab) =>
   tab.addEventListener('click', () => {
@@ -71,53 +126,176 @@ $('#search').addEventListener('input', () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(loadGrid, 250);
 });
+$('#platformFilter').addEventListener('change', (e) => {
+  currentPlatform = e.target.value;
+  loadGrid();
+});
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
 
+function toggleForm(body, label, buildForm) {
+  const msg = el('p', { className: 'msg' });
+  msg.setAttribute('role', 'status');
+  const form = buildForm(msg);
+  form.hidden = true;
+  const toggle = el('button', { type: 'button', textContent: label });
+  toggle.addEventListener('click', () => {
+    form.hidden = false;
+    toggle.hidden = true;
+    const first = form.querySelector('input, textarea');
+    if (first) first.focus();
+  });
+  body.append(toggle, form, msg);
+  return msg;
+}
+
 function openDetail(w) {
-  const links = el('div', { className: 'links' });
-  if (w.kp_id) links.append(link(`https://page.kakao.com/content/${w.kp_id}`, '카카오페이지 작품 페이지 (로그인 상태여야 확인 가능합니다.)'));
-  if (w.wayback_url) links.append(link(w.wayback_url, '웨이백 머신 기록 보기'));
-  if (w.status === 'returned' && w.return_url) links.append(link(w.return_url, '지금 볼 수 있는 곳'));
   const body = $('#detailBody');
+  const links = el('div', { className: 'links' });
+  if (w.kp_id) links.append(link(`https://page.kakao.com/content/${encodeURIComponent(w.kp_id)}`, '카카오페이지 작품 페이지 (로그인 상태여야 확인 가능합니다.)'));
+  if (isHttpUrl(w.wayback_url)) links.append(link(w.wayback_url, '웨이백 머신 기록 보기'));
+  if (isHttpUrl(w.evidence_url)) links.append(link(w.evidence_url, '근거 보기'));
+  if (w.status === 'returned' && isHttpUrl(w.return_url)) links.append(link(w.return_url, '지금 볼 수 있는 곳'));
+
+  const meta = el('dl', { className: 'meta' });
+  const addMeta = (term, value) => {
+    if (!value) return;
+    meta.append(el('dt', { textContent: term }), el('dd', { textContent: value }));
+  };
+  addMeta('상태', STATUS_TEXT[w.status] || w.status);
+  addMeta('연재처', platformOf(w));
+  addMeta('사라진 경위', w.cause);
+
   body.replaceChildren(
-    el('img', { className: 'detail-thumb', src: thumbUrl(w), alt: `${w.title} 썸네일` }),
+    thumbNode(w, 'detail-thumb'),
     el('h2', { textContent: w.title }),
     el('p', { textContent: w.author }),
-    el('p', { textContent: w.status === 'returned' ? '상태: 판매 중' : '상태: 판매중지' }),
+    meta,
     links
   );
-  if (w.status === 'lost') {
+  if (w.owner_note) {
+    body.append(el('p', { className: 'owner-note' },
+      el('strong', { textContent: '작가 확인: ' }),
+      document.createTextNode(String(w.owner_note))));
+  }
+
+  if (w.status === 'seeking') {
+    const key = `want:${w.kp_id || `${w.title}|${w.author}|${platformOf(w)}`}`;
+    const count = el('span', { textContent: ` (${Number(w.want_count) || 0})` });
+    const btn = el('button', { type: 'button', className: 'primary' },
+      document.createTextNode('나도 찾아요'), count);
     const msg = el('p', { className: 'msg' });
     msg.setAttribute('role', 'status');
-    const url = el('input', { type: 'url', required: true, placeholder: '볼 수 있는 곳의 주소 (https://...)' });
-    url.setAttribute('aria-label', '볼 수 있는 곳의 주소');
-    const note = el('input', { placeholder: '메모 (선택)', maxLength: 1000 });
-    note.setAttribute('aria-label', '메모');
-    const form = el('form', { hidden: true }, url, note, el('button', { className: 'primary', type: 'submit', textContent: '제보 보내기' }));
-    const toggle = el('button', { textContent: '다시 볼 수 있게 됐어요' });
-    toggle.addEventListener('click', () => { form.hidden = false; toggle.hidden = true; url.focus(); });
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
+    let wanted = false;
+    try { wanted = localStorage.getItem(key) === '1'; } catch { wanted = false; }
+    if (wanted) {
+      btn.disabled = true;
+      msg.className = 'msg ok';
+      msg.textContent = '이미 눌렀습니다.';
+    }
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
       try {
-        await postJson({ action: 'report', kp_id: w.kp_id, title: w.title, url: url.value, note: note.value });
-        form.hidden = true;
+        const data = await postJson({ action: 'want', ...workRef(w) });
+        const n = Number(data.want_count);
+        if (!Number.isNaN(n)) {
+          w.want_count = n;
+          count.textContent = ` (${n})`;
+        }
+        try { localStorage.setItem(key, '1'); } catch { /* 저장 실패해도 서버 반영은 유지 */ }
         msg.className = 'msg ok';
-        msg.textContent = '제보 감사합니다. 확인 후 반영됩니다.';
+        msg.textContent = '찾는 사람이 한 명 늘었습니다.';
       } catch (err) {
+        btn.disabled = false;
         msg.className = 'msg error';
         msg.textContent = err.message;
       }
     });
-    body.append(toggle, form, msg);
+    body.append(btn, msg);
+  }
+
+  if (w.status === 'lost' || w.status === 'seeking') {
+    toggleForm(body, '다시 볼 수 있게 됐어요', (msg) => {
+      const url = el('input', { type: 'url', required: true, placeholder: '볼 수 있는 곳의 주소 (https://...)' });
+      url.setAttribute('aria-label', '볼 수 있는 곳의 주소');
+      const note = el('input', { placeholder: '메모 (선택)', maxLength: 1000 });
+      note.setAttribute('aria-label', '메모');
+      const form = el('form', {}, url, note, el('button', { className: 'primary', type: 'submit', textContent: '제보 보내기' }));
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!isHttpUrl(url.value)) {
+          msg.className = 'msg error';
+          msg.textContent = 'http로 시작하는 주소를 적어 주세요.';
+          return;
+        }
+        try {
+          await postJson({ action: 'report', ...workRef(w), url: url.value.trim(), note: note.value.trim() });
+          form.hidden = true;
+          msg.className = 'msg ok';
+          msg.textContent = '제보 감사합니다. 확인 후 반영됩니다.';
+        } catch (err) {
+          msg.className = 'msg error';
+          msg.textContent = err.message;
+        }
+      });
+      return form;
+    });
+
+    toggleForm(body, '근거 보태기', (msg) => {
+      const url = el('input', { type: 'url', placeholder: '근거 링크 (https://...)' });
+      url.setAttribute('aria-label', '근거 링크');
+      const note = el('textarea', { placeholder: '메모', maxLength: 1000, rows: 2 });
+      note.setAttribute('aria-label', '메모');
+      const form = el('form', {}, url, note, el('button', { className: 'primary', type: 'submit', textContent: '근거 보내기' }));
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!url.value.trim() && !note.value.trim()) {
+          msg.className = 'msg error';
+          msg.textContent = '링크나 메모 중 하나는 적어 주세요.';
+          return;
+        }
+        if (url.value.trim() && !isHttpUrl(url.value)) {
+          msg.className = 'msg error';
+          msg.textContent = '근거 링크는 http로 시작해야 합니다.';
+          return;
+        }
+        try {
+          await postJson({ action: 'evidence', ...workRef(w), url: url.value.trim(), evidence_url: url.value.trim(), note: note.value.trim() });
+          form.hidden = true;
+          msg.className = 'msg ok';
+          msg.textContent = '근거 감사합니다. 확인 후 반영됩니다.';
+        } catch (err) {
+          msg.className = 'msg error';
+          msg.textContent = err.message;
+        }
+      });
+      return form;
+    });
   }
   $('#detail').showModal();
 }
 
+// 제보 창
 let thumbFile = null;
 const regMsg = $('#regMsg');
 const setMsg = (text, cls) => { regMsg.textContent = text; regMsg.className = cls || ''; };
+const regPath = () => document.querySelector('input[name="regPath"]:checked').value;
+
+function applyRegPath() {
+  const kakao = regPath() === 'kakao';
+  $('#kakaoHelp').hidden = !kakao;
+  $('#kakaoFields').hidden = !kakao;
+  $('#otherFields').hidden = kakao;
+  $('#thumbLabel').textContent = kakao ? '판매중지 썸네일 (필수)' : '이미지 (선택)';
+  setMsg('');
+}
+document.querySelectorAll('input[name="regPath"]').forEach((r) => r.addEventListener('change', applyRegPath));
+$('#regPlatform').addEventListener('change', (e) => {
+  $('#regPlatformOtherWrap').hidden = e.target.value !== '기타';
+});
+
 function setThumb(file) {
-  if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type)) {
+  if (!file) return;
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
     setMsg('PNG, JPG, WEBP 이미지만 올릴 수 있습니다.', 'error');
     return;
   }
@@ -127,12 +305,12 @@ function setThumb(file) {
   preview.hidden = false;
   setMsg('');
   const m = (file.name || '').normalize('NFC').match(/^(\d{6,})[_\s-]+(.+)\.[a-z]+$/i);
-  if (m) {
+  if (m && regPath() === 'kakao') {
     if (!$('#regKp').value) $('#regKp').value = m[1];
     if (!$('#regTitle').value) { $('#regTitle').value = m[2]; suggest(); }
   }
 }
-$('#openRegister').addEventListener('click', () => $('#register').showModal());
+$('#openRegister').addEventListener('click', () => { applyRegPath(); $('#register').showModal(); });
 $('#file').addEventListener('change', (e) => setThumb(e.target.files[0]));
 const drop = $('#drop');
 drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
@@ -154,39 +332,100 @@ function suggest() {
     const q = $('#regTitle').value.trim();
     const list = $('#suggest');
     if (q.length < 2) return list.replaceChildren();
-    const { works } = await fetchWorks('all', q);
-    list.replaceChildren(
-      ...works.slice(0, 5).map((w) => {
-        const li = el('li', { textContent: `이미 등록된 작품: ${w.title} (${w.author})` });
-        li.addEventListener('click', () => { $('#register').close(); openDetail(w); });
-        return li;
-      })
-    );
+    try {
+      const { works } = await fetchWorks('all', q, '');
+      list.replaceChildren(
+        ...works.slice(0, 5).map((w) => {
+          const li = el('li', { textContent: `이미 등록된 작품: ${w.title} (${w.author})` });
+          li.addEventListener('click', () => { $('#register').close(); openDetail(w); });
+          return li;
+        })
+      );
+    } catch { list.replaceChildren(); }
   }, 250);
 }
 $('#regTitle').addEventListener('input', suggest);
-$('#registerForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  if (!thumbFile) return setMsg('판매중지 표시가 있는 썸네일을 넣어 주세요.', 'error');
-  const form = e.target;
-  const fd = new FormData(form);
+
+async function imagePayload() {
+  if (!thumbFile) return {};
   const buf = new Uint8Array(await thumbFile.arrayBuffer());
   let bin = '';
   for (let i = 0; i < buf.length; i += 32768) bin += String.fromCharCode(...buf.subarray(i, i + 32768));
+  return { filename: thumbFile.name || 'capture.png', mimeType: thumbFile.type, imageBase64: btoa(bin) };
+}
+
+$('#registerForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const path = regPath();
+  const title = $('#regTitle').value.trim();
+  const author = $('#regAuthor').value.trim();
+  if (!title || !author) return setMsg('제목과 작가명은 필수입니다.', 'error');
+
+  let payload;
+  if (path === 'kakao') {
+    if (!thumbFile) return setMsg('판매중지 표시가 있는 썸네일을 넣어 주세요.', 'error');
+    const wayback = $('#regWayback').value.trim();
+    if (wayback && !isHttpUrl(wayback)) return setMsg('웨이백 링크는 http로 시작해야 합니다.', 'error');
+    payload = {
+      action: 'register', path, title, author,
+      platform: '카카오웹툰', cause: '판매중지', evidence_url: '',
+      kp_id: String($('#regKp').value || '').match(/\d{6,}/)?.[0] || '',
+      wayback_url: wayback, note: $('#regNote').value.trim(),
+    };
+  } else {
+    const platform = $('#regPlatform').value === '기타'
+      ? $('#regPlatformOther').value.trim()
+      : $('#regPlatform').value;
+    if (!platform) return setMsg('연재처를 적어 주세요.', 'error');
+    const evidence = $('#regEvidence').value.trim();
+    if (evidence && !isHttpUrl(evidence)) return setMsg('근거 링크는 http로 시작해야 합니다.', 'error');
+    payload = {
+      action: 'register', path, title, author,
+      platform, cause: $('#regCause').value, evidence_url: evidence,
+      kp_id: '', wayback_url: '', note: $('#regPeriodNote').value.trim(),
+    };
+  }
   try {
-    await postJson({ action: 'register', title: fd.get('title'), author: fd.get('author'),
-      kp_id: String(fd.get('kakaopage') || '').match(/\d{6,}/)?.[0] || '',
-      wayback_url: fd.get('wayback_url'), note: fd.get('note'),
-      filename: thumbFile.name || 'capture.png', mimeType: thumbFile.type, imageBase64: btoa(bin) });
-    form.reset();
+    await postJson({ ...payload, ...(await imagePayload()) });
+    e.target.reset();
+    document.querySelector('input[name="regPath"][value="kakao"]').checked = true;
+    applyRegPath();
     thumbFile = null;
     $('#preview').hidden = true;
     $('#suggest').replaceChildren();
-    setMsg('등록되었습니다. 확인 후 공개됩니다.', 'ok');
+    setMsg('제보되었습니다. 확인 후 공개됩니다.', 'ok');
   } catch (err) {
     setMsg(err.message, 'error');
   }
 });
+
+// 권리자 문의
+const openInquiry = () => $('#inquiry').showModal();
+$('#openInquiry').addEventListener('click', openInquiry);
+$('#openInquiryFooter').addEventListener('click', openInquiry);
+$('#inquiryForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = $('#inqMsg');
+  try {
+    await postJson({
+      action: 'inquiry',
+      name: $('#inqName').value.trim(),
+      relation: $('#inqRelation').value.trim(),
+      email: $('#inqEmail').value.trim(),
+      title: $('#inqTitle').value.trim(),
+      request_type: $('#inqType').value,
+      message: $('#inqMessage').value.trim(),
+    });
+    e.target.reset();
+    msg.className = 'ok';
+    msg.textContent = '접수되었습니다. 적어 주신 이메일로 답변드립니다.';
+  } catch (err) {
+    msg.className = 'error';
+    msg.textContent = err.message;
+  }
+});
+
+applyRegPath();
 loadGrid();
 
 // 에이전트 지시문: 사이트 주소는 config.js의 SITE_URL 한 곳에서 가져온다.

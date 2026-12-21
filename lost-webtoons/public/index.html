@@ -9,67 +9,156 @@
 <body>
   <header>
     <h1>사라진 웹툰</h1>
-    <button id="openRegister" class="primary">작품 등록</button>
+    <div class="header-actions">
+      <button id="openInquiry" class="linklike" type="button">권리자 문의</button>
+      <button id="openRegister" class="primary" type="button">사라진 작품 제보</button>
+    </div>
   </header>
   <nav>
     <button class="tab active" data-status="lost">사라진 작품 <span id="countLost"></span></button>
+    <button class="tab" data-status="seeking">찾고 있어요 <span id="countSeeking"></span></button>
     <button class="tab" data-status="returned">돌아온 작품 <span id="countReturned"></span></button>
   </nav>
-  <input id="search" type="search" placeholder="제목 또는 작가 검색" aria-label="제목 또는 작가 검색">
+  <div class="controls">
+    <input id="search" type="search" placeholder="제목 또는 작가 검색" aria-label="제목 또는 작가 검색">
+    <label id="platformFilterWrap" hidden>연재처
+      <select id="platformFilter" aria-label="연재처 필터"></select>
+    </label>
+  </div>
   <main id="grid"></main>
   <p id="empty" hidden>해당하는 작품이 없습니다.</p>
+
   <dialog id="detail">
     <button class="close" data-close aria-label="닫기">×</button>
     <div id="detailBody"></div>
   </dialog>
+
   <dialog id="register">
     <button class="close" data-close aria-label="닫기">×</button>
-    <h2>작품 등록</h2>
-    <details>
-      <summary>판매중지 작품 확인하는 법</summary>
-      <ol>
-        <li>카카오페이지에 로그인합니다.</li>
-        <li>검색 사이트에서 '작품 제목 + 카카오웹툰'으로 검색합니다.</li>
-        <li>검색 결과의 카카오웹툰 링크를 누르면 카카오페이지의 해당 작품으로 자동 연결됩니다.</li>
-        <li>썸네일에 '판매중지' 표시가 있으면 그 썸네일을 캡처해 아래에 넣어 주세요.</li>
-      </ol>
-      <p>주소창의 <code>page.kakao.com/content/</code> 뒤 숫자가 카카오페이지 작품 번호입니다.</p>
-    </details>
-    <details>
-      <summary>뮤즈, 피클 등의 에이전트로 올리기</summary>
-      <pre id="agentPrompt" style="white-space:pre-wrap"></pre>
-      <button type="button" id="copyAgentPrompt">복사</button>
-    </details>
+    <h2>사라진 작품 제보</h2>
+    <div class="path-picker" role="radiogroup" aria-label="제보 경로">
+      <label><input type="radio" name="regPath" value="kakao" checked> 카카오 통합에서 사라진 작품</label>
+      <label><input type="radio" name="regPath" value="other"> 다른 곳에서 사라진 작품</label>
+    </div>
+
+    <div id="kakaoHelp">
+      <details>
+        <summary>판매중지 작품 확인하는 법</summary>
+        <ol>
+          <li>카카오페이지에 로그인합니다.</li>
+          <li>검색 사이트에서 '작품 제목 + 카카오웹툰'으로 검색합니다.</li>
+          <li>검색 결과의 카카오웹툰 링크를 누르면 카카오페이지의 해당 작품으로 자동 연결됩니다.</li>
+          <li>썸네일에 '판매중지' 표시가 있으면 그 썸네일을 캡처해 아래에 넣어 주세요.</li>
+        </ol>
+        <p>주소창의 <code>page.kakao.com/content/</code> 뒤 숫자가 카카오페이지 작품 번호입니다.</p>
+      </details>
+      <details>
+        <summary>뮤즈, 피클 등의 에이전트로 올리기</summary>
+        <pre id="agentPrompt" style="white-space:pre-wrap"></pre>
+        <button type="button" id="copyAgentPrompt">복사</button>
+      </details>
+    </div>
+
     <form id="registerForm">
       <label>제목 (필수)
         <input name="title" id="regTitle" required maxlength="200" autocomplete="off">
       </label>
       <ul id="suggest"></ul>
       <label>작가명 (필수)
-        <input name="author" required maxlength="200">
+        <input name="author" id="regAuthor" required maxlength="200">
       </label>
-      <div class="label">판매중지 썸네일 (필수)</div>
+
+      <div id="otherFields" hidden>
+        <label>연재처 (필수)
+          <select id="regPlatform">
+            <option value="네이버웹툰">네이버웹툰</option>
+            <option value="레진코믹스">레진코믹스</option>
+            <option value="피너툰">피너툰</option>
+            <option value="기타">기타 (직접 입력)</option>
+          </select>
+        </label>
+        <label id="regPlatformOtherWrap" hidden>연재처 직접 입력 (필수)
+          <input id="regPlatformOther" maxlength="50" placeholder="연재처 이름">
+        </label>
+        <label>사라진 경위 (선택)
+          <select id="regCause">
+            <option value="모름">모름</option>
+            <option value="플랫폼 종료">플랫폼 종료</option>
+            <option value="작품 삭제">작품 삭제</option>
+            <option value="판매중지">판매중지</option>
+          </select>
+        </label>
+        <label>근거 링크 (선택, http로 시작)
+          <input id="regEvidence" type="url" placeholder="https://...">
+        </label>
+        <label>연재 시기 메모 (선택)
+          <input id="regPeriodNote" maxlength="1000" placeholder="예: 2018~2020년 연재">
+        </label>
+      </div>
+
+      <div class="label" id="thumbLabel">판매중지 썸네일 (필수)</div>
       <div id="drop" tabindex="0">
         <img id="preview" alt="올린 썸네일 미리보기" hidden>
         <p>캡처를 붙여 넣거나(Ctrl+V) 끌어다 놓으세요</p>
         <input type="file" id="file" accept="image/png,image/jpeg,image/webp">
       </div>
-      <label>카카오페이지 주소 또는 작품 번호 (선택)
-        <input name="kakaopage" id="regKp" placeholder="page.kakao.com/content/...">
-      </label>
-      <label>웨이백 머신 링크 (선택)
-        <input name="wayback_url" type="url" placeholder="https://web.archive.org/web/...">
-      </label>
-      <label>메모 (선택)
-        <textarea name="note" maxlength="1000" rows="2"></textarea>
-      </label>
+
+      <div id="kakaoFields">
+        <label>카카오페이지 주소 또는 작품 번호 (선택)
+          <input name="kakaopage" id="regKp" placeholder="page.kakao.com/content/...">
+        </label>
+        <label>웨이백 머신 링크 (선택)
+          <input name="wayback_url" id="regWayback" type="url" placeholder="https://web.archive.org/web/...">
+        </label>
+        <label>메모 (선택)
+          <textarea name="note" id="regNote" maxlength="1000" rows="2"></textarea>
+        </label>
+      </div>
+
       <p id="regMsg" role="status"></p>
       <button class="primary" type="submit">제출</button>
       <p class="hint">확인 후 공개됩니다.</p>
     </form>
   </dialog>
+
+  <dialog id="inquiry">
+    <button class="close" data-close aria-label="닫기">×</button>
+    <h2>권리자 문의</h2>
+    <p class="hint left">작가·권리자의 삭제·수정 요청을 받습니다.</p>
+    <form id="inquiryForm">
+      <label>이름 (필수)
+        <input id="inqName" required maxlength="100" autocomplete="name">
+      </label>
+      <label>작품과의 관계 (필수)
+        <input id="inqRelation" required maxlength="100" placeholder="예: 작가 본인, 출판사 담당자">
+      </label>
+      <label>이메일 (필수)
+        <input id="inqEmail" type="email" required maxlength="200" autocomplete="email">
+      </label>
+      <label>작품명 (필수)
+        <input id="inqTitle" required maxlength="200">
+      </label>
+      <label>요청 종류 (필수)
+        <select id="inqType">
+          <option value="삭제 요청">삭제 요청</option>
+          <option value="정보 수정">정보 수정</option>
+          <option value="썸네일 교체">썸네일 교체</option>
+          <option value="기타">기타</option>
+        </select>
+      </label>
+      <label>내용 (필수)
+        <textarea id="inqMessage" required maxlength="3000" rows="5"></textarea>
+      </label>
+      <p id="inqMsg" role="status"></p>
+      <button class="primary" type="submit">보내기</button>
+    </form>
+  </dialog>
+
+  <footer>
+    <p class="hint">썸네일 출처: 각 연재처 작품 페이지 캡처. 작가·권리자의 삭제 요청은
+      <button id="openInquiryFooter" class="linklike" type="button">권리자 문의</button>로 남겨 주세요.</p>
+  </footer>
   <script src="config.js"></script>
   <script src="app.js"></script>
-<footer><p class="hint">썸네일 출처: 카카오페이지 작품 페이지 캡처. 작가·권리자의 삭제 요청은 <a href="https://github.com/haveeverneverbeen/lost-webtoons/issues" target="_blank" rel="noopener noreferrer">GitHub 이슈</a>로 남겨 주세요.</p></footer>
 </body>
 </html>
