@@ -568,7 +568,7 @@ function renderAbout() {
   if (reg) reg.replaceChildren(checkHowtoNode());
 }
 renderAbout();
-$('#openAbout').addEventListener('click', () => $('#about').showModal());
+$('#openAbout').addEventListener('click', () => { const d = $('#about'); if (!d.open) d.showModal(); });
 // 바깥 누르기 닫기 (모든 팝업)
 document.querySelectorAll('dialog').forEach((d) => {
   d.addEventListener('click', (e) => {
