@@ -19,6 +19,7 @@
     <button class="tab" data-status="seeking">찾고 있어요 <span id="countSeeking"></span></button>
     <button class="tab" data-status="returned">돌아온 작품 <span id="countReturned"></span></button>
   </nav>
+  <p id="tabDesc" class="tab-desc"></p>
   <div class="controls">
     <input id="search" type="search" placeholder="제목 또는 작가 검색" aria-label="제목 또는 작가 검색">
     <label id="platformFilterWrap" hidden>연재처
@@ -26,7 +27,7 @@
     </label>
   </div>
   <main id="grid"></main>
-  <p id="empty" hidden>해당하는 작품이 없습니다.</p>
+  <div id="empty" hidden></div>
 
   <dialog id="about">
     <button class="close" data-close aria-label="닫기">×</button>

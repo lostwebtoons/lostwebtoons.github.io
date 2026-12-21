@@ -76,3 +76,8 @@ footer { margin-top: 24px; }
 #aboutBody h3{font-size:16px;margin:18px 0 6px}
 #aboutBody p{margin:8px 0}
 #aboutBody ol{margin:6px 0;padding-left:22px}
+
+.tab-desc{font-size:13px;color:#777;line-height:1.6;margin:0 0 10px;word-break:keep-all}
+#empty{color:#666;text-align:center;padding:40px 16px;line-height:1.7}
+#empty p{margin:4px 0}
+#empty button{margin-top:12px}

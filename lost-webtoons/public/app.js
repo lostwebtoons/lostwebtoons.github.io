@@ -107,10 +107,29 @@ async function loadGrid() {
         return card;
       })
     );
-    empty.textContent = '해당하는 작품이 없습니다.';
-    empty.hidden = works.length > 0;
+    $('#tabDesc').textContent = (TAB_TEXT[currentStatus] || {}).desc || '';
+    if (works.length > 0) { empty.hidden = true; }
+    else {
+      empty.hidden = false;
+      if (q || currentPlatform) {
+        empty.replaceChildren(el('p', { textContent: TAB_TEXT.searchEmpty }));
+      } else {
+        const t = TAB_TEXT[currentStatus] || { empty: [] };
+        const kids = t.empty.map((line) => el('p', { textContent: line }));
+        if (t.emptyButton) {
+          const btn = el('button', { type: 'button', className: 'primary', textContent: '사라진 작품 제보' });
+          btn.addEventListener('click', () => {
+            document.querySelector('input[name="regPath"][value="other"]').checked = true;
+            applyRegPath();
+            $('#register').showModal();
+          });
+          kids.push(btn);
+        }
+        empty.replaceChildren(...kids);
+      }
+    }
   } catch (err) {
-    empty.textContent = err.message;
+    empty.replaceChildren(el('p', { textContent: err.message }));
     empty.hidden = false;
   }
 }
@@ -118,6 +137,7 @@ document.querySelectorAll('.tab').forEach((tab) =>
   tab.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tab));
     currentStatus = tab.dataset.status;
+    $('#tabDesc').textContent = (TAB_TEXT[currentStatus] || {}).desc || '';
     loadGrid();
   })
 );
@@ -426,7 +446,6 @@ $('#inquiryForm').addEventListener('submit', async (e) => {
 });
 
 applyRegPath();
-loadGrid();
 
 // 에이전트 지시문: 사이트 주소는 config.js의 SITE_URL 한 곳에서 가져온다.
 const agentPromptText = `'사라진 웹툰' 사이트에 올릴 자료를 만들어 주세요.
@@ -481,6 +500,16 @@ function checkHowtoNode() {
   );
   return box;
 }
+
+const TAB_TEXT = {
+  lost: { desc: '사라진 작품: 판매중지가 확인된 작품입니다. 썸네일의 \'판매중지\' 표시는 카카오페이지에서 캡처한 것입니다.',
+          empty: ['아직 등록된 작품이 없습니다.'] },
+  seeking: { desc: '다시 보고 싶은데 어디에서도 찾을 수 없는 웹툰을 모읍니다. 카카오웹툰 통합과 관계없이, 어느 플랫폼에서 연재됐든 제보할 수 있습니다. 사라졌다는 근거가 아직 확인되지 않은 작품이 이곳에 실리고, 근거가 확인되면 \'사라진 작품\'으로, 다시 볼 수 있는 곳이 확인되면 \'돌아온 작품\'으로 옮깁니다.',
+             empty: ['아직 등록된 작품이 없습니다.', '기억나는 제목과 작가만으로도 제보할 수 있습니다.'], emptyButton: true },
+  returned: { desc: '돌아온 작품: 판매가 재개됐거나 다른 곳에서 다시 볼 수 있게 된 작품입니다. 작품을 누르면 볼 수 있는 곳이 나옵니다.',
+              empty: ['아직 돌아온 작품이 없습니다.', '사라진 작품을 다시 볼 수 있는 곳을 발견하면 작품 화면에서 알려 주세요.'] },
+  searchEmpty: '검색 결과가 없습니다.',
+};
 const ABOUT = {
   title: '사라진 웹툰',
   intro: [
@@ -555,3 +584,5 @@ try {
     }, { once: true });
   }
 } catch { /* 저장 불가 환경에서는 자동 표시 안 함 */ }
+
+loadGrid();
