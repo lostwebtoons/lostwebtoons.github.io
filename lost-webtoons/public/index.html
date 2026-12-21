@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>사라진 웹툰</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>사라진 웹툰</h1>
+    <button id="openRegister" class="primary">작품 등록</button>
+  </header>
+  <nav>
+    <button class="tab active" data-status="lost">사라진 작품 <span id="countLost"></span></button>
+    <button class="tab" data-status="returned">돌아온 작품 <span id="countReturned"></span></button>
+  </nav>
+  <input id="search" type="search" placeholder="제목 또는 작가 검색" aria-label="제목 또는 작가 검색">
+  <main id="grid"></main>
+  <p id="empty" hidden>해당하는 작품이 없습니다.</p>
+  <dialog id="detail">
+    <button class="close" data-close aria-label="닫기">×</button>
+    <div id="detailBody"></div>
+  </dialog>
+  <dialog id="register">
+    <button class="close" data-close aria-label="닫기">×</button>
+    <h2>작품 등록</h2>
+    <details>
+      <summary>판매중지 작품 확인하는 법</summary>
+      <ol>
+        <li>카카오페이지에 로그인합니다.</li>
+        <li>검색 사이트에서 '작품 제목 + 카카오웹툰'으로 검색합니다.</li>
+        <li>검색 결과의 카카오웹툰 링크를 누르면 카카오페이지의 해당 작품으로 자동 연결됩니다.</li>
+        <li>썸네일에 '판매중지' 표시가 있으면 그 썸네일을 캡처해 아래에 넣어 주세요.</li>
+      </ol>
+      <p>주소창의 <code>page.kakao.com/content/</code> 뒤 숫자가 카카오페이지 작품 번호입니다.</p>
+    </details>
+    <details>
+      <summary>에이전트로 올리기</summary>
+      <p>캡처 파일 이름을 <code>작품번호_제목.png</code>로 저장해 올리면 번호와 제목이 자동으로 입력되고, 번호로 중복을 확인합니다. 예: <code>71010799_백조만화방.png</code></p>
+    </details>
+    <form id="registerForm">
+      <label>제목 (필수)
+        <input name="title" id="regTitle" required maxlength="200" autocomplete="off">
+      </label>
+      <ul id="suggest"></ul>
+      <label>작가명 (필수)
+        <input name="author" required maxlength="200">
+      </label>
+      <div class="label">판매중지 썸네일 (필수)</div>
+      <div id="drop" tabindex="0">
+        <img id="preview" alt="올린 썸네일 미리보기" hidden>
+        <p>캡처를 붙여 넣거나(Ctrl+V) 끌어다 놓으세요</p>
+        <input type="file" id="file" accept="image/png,image/jpeg,image/webp">
+      </div>
+      <label>카카오페이지 주소 또는 작품 번호 (선택)
+        <input name="kakaopage" id="regKp" placeholder="page.kakao.com/content/...">
+      </label>
+      <label>웨이백 머신 링크 (선택)
+        <input name="wayback_url" type="url" placeholder="https://web.archive.org/web/...">
+      </label>
+      <label>메모 (선택)
+        <textarea name="note" maxlength="1000" rows="2"></textarea>
+      </label>
+      <p id="regMsg" role="status"></p>
+      <button class="primary" type="submit">제출</button>
+      <p class="hint">확인 후 공개됩니다.</p>
+    </form>
+  </dialog>
+  <script src="app.js"></script>
+<footer><p class="hint">썸네일 출처: 카카오페이지 작품 페이지 캡처. 작가·권리자의 삭제 요청은 <a href="https://github.com/haveeverneverbeen/lost-webtoons/issues" target="_blank" rel="noopener noreferrer">GitHub 이슈</a>로 남겨 주세요.</p></footer>
+</body>
+</html>
