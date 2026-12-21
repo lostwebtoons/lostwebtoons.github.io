@@ -276,7 +276,8 @@ function openDetail(w) {
       url.setAttribute('aria-label', '볼 수 있는 곳의 주소');
       const note = el('input', { placeholder: '메모 (선택)', maxLength: 1000 });
       note.setAttribute('aria-label', '메모');
-      const form = el('form', {}, url, note, el('button', { className: 'primary', type: 'submit', textContent: '제보 보내기' }));
+      const hint = el('p', { className: 'hint', textContent: '불법 유통 사이트 주소는 받지 않습니다.' });
+      const form = el('form', {}, url, hint, note, el('button', { className: 'primary', type: 'submit', textContent: '제보 보내기' }));
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!isHttpUrl(url.value)) {
@@ -297,12 +298,13 @@ function openDetail(w) {
       return form;
     });
 
-    toggleForm(body, '근거 보태기', (msg) => {
-      const url = el('input', { type: 'url', placeholder: '근거 링크 (https://...)' });
-      url.setAttribute('aria-label', '근거 링크');
-      const note = el('textarea', { placeholder: '메모', maxLength: 1000, rows: 2 });
+    toggleForm(body, '이 작품에 대해 아는 게 있어요', (msg) => {
+      const url = el('input', { type: 'url', placeholder: '관련 링크 (종료 공지, 기사, 웨이백 머신 기록 등. 선택)' });
+      url.setAttribute('aria-label', '관련 링크');
+      const note = el('textarea', { placeholder: '아는 내용을 적어 주세요. 연재 시기, 사라진 때, 사정 등 무엇이든 좋습니다.', maxLength: 1000, rows: 2 });
       note.setAttribute('aria-label', '메모');
-      const form = el('form', {}, url, note, el('button', { className: 'primary', type: 'submit', textContent: '근거 보내기' }));
+      const hint = el('p', { className: 'hint', textContent: '불법 유통 사이트 주소는 받지 않습니다.' });
+      const form = el('form', {}, url, hint, note, el('button', { className: 'primary', type: 'submit', textContent: '보내기' }));
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!url.value.trim() && !note.value.trim()) {
@@ -312,14 +314,14 @@ function openDetail(w) {
         }
         if (url.value.trim() && !isHttpUrl(url.value)) {
           msg.className = 'msg error';
-          msg.textContent = '근거 링크는 http로 시작해야 합니다.';
+          msg.textContent = '링크는 http로 시작해야 합니다.';
           return;
         }
         try {
           await postJson({ action: 'evidence', ...workRef(w), url: url.value.trim(), evidence_url: url.value.trim(), note: note.value.trim() });
           form.hidden = true;
           msg.className = 'msg ok';
-          msg.textContent = '근거 감사합니다. 확인 후 반영됩니다.';
+          msg.textContent = '알려 주셔서 감사합니다. 확인 후 반영됩니다.';
         } catch (err) {
           msg.className = 'msg error';
           msg.textContent = err.message;
@@ -476,7 +478,7 @@ $('#registerForm').addEventListener('submit', async (e) => {
       : $('#regPlatform').value;
     if (!platform) return setMsg('연재처를 적어 주세요.', 'error');
     const evidence = $('#regEvidence').value.trim();
-    if (evidence && !isHttpUrl(evidence)) return setMsg('근거 링크는 http로 시작해야 합니다.', 'error');
+    if (evidence && !isHttpUrl(evidence)) return setMsg('링크는 http로 시작해야 합니다.', 'error');
     payload = {
       action: 'register', path, title, author,
       platform, cause: $('#regCause').value, evidence_url: evidence,
