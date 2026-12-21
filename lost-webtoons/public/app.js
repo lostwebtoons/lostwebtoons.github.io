@@ -188,3 +188,32 @@ $('#registerForm').addEventListener('submit', async (e) => {
   }
 });
 loadGrid();
+
+// 에이전트 지시문: 사이트 주소는 config.js의 SITE_URL 한 곳에서 가져온다.
+const agentPromptText = `'사라진 웹툰' 사이트에 올릴 자료를 만들어 주세요.
+작품 제목: (여기에 작품 제목을 적기)
+
+1. 먼저 ${window.SITE_URL} 에서 이 작품이 이미 등록돼 있는지 제목으로 검색합니다. 이미 있으면 "이미 등록된 작품"이라고만 알려 주고 끝냅니다.
+2. 카카오페이지에 로그인된 브라우저에서 '작품 제목 + 카카오웹툰'으로 검색하고, 검색 결과의 카카오웹툰 링크를 엽니다. 카카오페이지의 해당 작품 페이지로 자동 연결됩니다.
+3. 주소창의 page.kakao.com/content/ 뒤 숫자가 작품 번호입니다. 적어 둡니다.
+4. 썸네일 왼쪽 위에 '판매중지' 표시가 있는지 확인합니다.
+   - 표시가 없으면 캡처하지 말고 "판매중지 표시 없음"이라고 알려 주세요.
+5. 표시가 있으면 썸네일 부분만 캡처합니다. 표시가 잘리지 않게, 주변 화면은 들어가지 않게 합니다.
+6. 파일 이름을 작품번호_제목.png 로 저장합니다. (예: 71010799_백조만화방.png)
+   제목에 파일 이름으로 쓸 수 없는 문자( \ / : * ? " < > | )가 있으면 뺍니다.
+7. 아래 내용을 정리해서 캡처 파일과 함께 저에게 주세요.
+   - 제목 (화면에 보이는 그대로)
+   - 작가명 (화면에 보이는 그대로)
+   - 작품 번호
+   - 카카오페이지 주소
+   - 캡처 파일 이름
+
+제목과 작가명은 추측해서 채우지 말고, 페이지가 열리지 않으면 본 내용을 그대로 알려 주세요.`;
+const agentPromptEl = document.querySelector('#agentPrompt');
+if (agentPromptEl) agentPromptEl.textContent = agentPromptText;
+const copyBtn = document.querySelector('#copyAgentPrompt');
+if (copyBtn) copyBtn.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(agentPromptText); copyBtn.textContent = '복사됨'; }
+  catch { copyBtn.textContent = '복사 실패'; }
+  setTimeout(() => { copyBtn.textContent = '복사'; }, 2000);
+});
